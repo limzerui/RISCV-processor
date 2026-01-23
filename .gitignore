@@ -1,0 +1,14 @@
+# System Files
+.DS_Store
+Thumbs.db
+
+# Vivado / FPGA Build Artifacts
+*.jou
+*.log
+*.pb
+*.wdb
+*.str
+*.xpr
+
+# Simulation outputs
+*.vcd
