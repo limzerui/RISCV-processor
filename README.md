@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository contains a Register Transfer Level (RTL) implementation of a 32-bit RISC-V processor based on the RV32I Base Integer Instruction Set architecture. The design features a classic 5-stage pipeline with robust hazard detection, data forwarding, dynamic branch prediction, and a dedicated multi-cycle arithmetic unit for hardware multiplication and division. The project targets Xilinx Artix-7 FPGAs (specifically the Nexys 4 DDR development board) and includes a suite of memory-mapped peripherals.
+This repository contains a Register Transfer Level (RTL) implementation of a 32-bit RISC-V processor based on the RV32I Base Integer Instruction Set architecture. The design features a classic 5-stage pipeline with hazard detection, data forwarding, dynamic branch prediction, and a dedicated multi-cycle arithmetic unit for hardware multiplication and division. The project targets Xilinx Artix-7 FPGAs (specifically the Nexys 4 DDR development board) and includes a suite of memory-mapped peripherals.
 
 ## Functional Specifications
 
