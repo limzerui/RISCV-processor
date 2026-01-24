@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository contains a Register Transfer Level (RTL) implementation of a 32-bit RISC-V processor based on the RV32I Base Integer Instruction Set architecture. The design features a classic 5-stage pipeline with hazard detection, data forwarding, dynamic branch prediction, and a dedicated multi-cycle arithmetic unit for hardware multiplication and division. The project targets Xilinx Artix-7 FPGAs (specifically the Nexys 4 DDR development board) and includes a suite of memory-mapped peripherals.
+This repository contains a Register Transfer Level (RTL) implementation of a 32-bit RISC-V processor based on the RV32I Base Integer Instruction Set architecture. The design features a classic 5-stage pipeline with robust hazard detection, data forwarding, dynamic branch prediction, and a dedicated multi-cycle arithmetic unit for hardware multiplication and division. The project targets Xilinx Artix-7 FPGAs (specifically the Nexys 4 DDR development board) and includes a suite of memory-mapped peripherals.
 
 ## Functional Specifications
 
@@ -100,14 +100,67 @@ The system uses a unified memory map for Instructions, Data, and Peripherals.
 | **0xFFFF_0068** | Pushbuttons        | RO     | On-board Pushbuttons                         |
 | **0xFFFF_00A0** | Cycle Counter      | RO     | System uptime cycle count                    |
 
-## Directory Structure
+## Directory Structure & Module Descriptions
 
-- `rtl/core/`: Verilog source code for the processor pipeline (`RV.v`, `ALU.v`, `Decoder.v`, etc.).
-- `rtl/peri/`: VHDL source code for peripheral controllers (UART, Accelerometer, SPI).
-- `rtl/top/`: Top-level FPGA wrapper modules (`TOP_Nexys.vhd`).
-- `sim/tb/`: Testbenches for verification.
-- `sim/tests/`: Assembly test programs and memory initialization files.
-- `constraints/`: XDC file defining pinout for the Nexys 4 DDR.
+The project is organized into logical directories separating RTL (hardware description), Simulation, and Constraints.
+
+### `rtl/core/` - Processor Core
+
+Contains the comprehensive Verilog implementation of the RV32IM pipeline.
+
+| Module               | Filename           | Description                                                                                                                                                                                                      |
+| :------------------- | :----------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Top-Level Core**   | `RV.v`             | The central processor module. Integrates the 5 pipeline stages, connects the Hazard Unit (embedded), Branch Prediction Unit (BHT/BTB), and Control Unit.                                                         |
+| **ALU**              | `ALU.v`            | Arithmetic Logic Unit. Performs integer arithmetic (ADD, SUB), logical operations (AND, OR, XOR), shifts (SLL, SRL, SRA), and comparisons (SLT, SLTU).                                                           |
+| **Control Unit**     | `Decoder.v`        | Decodes 32-bit instructions into control signals (RegWrite, MemWrite, ALUControl, etc.) and handles Immediate generation (`ImmSrc`).                                                                             |
+| **Branch Logic**     | `PC_Logic.v`       | Determines the actual next PC source (Sequential, Branch, or Jump) based on ALU flags/results and instruction type.                                                                                              |
+| **Registers**        | `RegFile.v`        | A 32x32-bit Register File implementation with dual asynchronous read ports and a single synchronous write port. Register `x0` is hardwired to 0.                                                                 |
+| **Program Counter**  | `ProgramCounter.v` | Maintains the current Instruction Address. Supports synchronous reset and write enable (used for stalling).                                                                                                      |
+| **Multi-Cycle Unit** | `MCycle.v`         | A dedicated state-machine-driven unit for complex arithmetic. Implements **Booth's Algorithm** for signed multiplication and **Restoring Division** for division, stalling the main pipeline during computation. |
+
+### `rtl/peri/` - Peripherals
+
+VHDL modules for interfacing with on-board components.
+
+| Module              | Filename                 | Description                                                                                             |
+| :------------------ | :----------------------- | :------------------------------------------------------------------------------------------------------ |
+| **UART Controller** | `uart.vhd`               | Implements a robust UART Transmit/Receive interface with FIFO buffering. Operates at 115200 baud.       |
+| **Accelerometer**   | `ADXL362Ctrl.vhd`        | SPI Master controller for the onboard ADXL362 3-axis accelerometer. Reads X, Y, Z data and Temperature. |
+| **OLED Controller** | `PmodOLEDrgb_bitmap.vhd` | Driver for the PmodOLEDrgb (96x64 RGB) display.                                                         |
+
+### `rtl/top/` - Top Level
+
+| Module       | Filename        | Description                                                                                                                                                                            |
+| :----------- | :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Wrapper**  | `Wrapper.v`     | Handles the Memory Map navigation. Decodes address requests from the processor and routes data between the CPU and the various peripherals (UART, LEDs, etc.) or Memories (IROM/DMEM). |
+| **FPGA Top** | `TOP_Nexys.vhd` | The physical top-level entity. Instantiates the Wrapper and Clock management logic, mapping internal signals to the Nexys 4 DDR FPGA pins.                                             |
+
+### Simulation and Constraints
+
+- `sim/tb/test_Wrapper_Demo_UART.v`: Main simulation testbench.
+- `sim/tests/`: Directory containing Assembly test programs.
+- `constraints/TOP_Nexys4.xdc`: XDC file defining physical pin mappings for the Nexys 4 DDR.
+
+## Sample Program
+
+The most comprehensive test program provided is **[`sim/tests/all_instructions.asm`](sim/tests/all_instructions.asm)**.
+
+### What it does
+
+This assembly program performs a "smoke test" of the entire processor instruction set, validating both proper execution and hazard handling capabilities.
+
+1.  **Banner**: Prints a start-up message via UART to the console.
+2.  **Logic & Arithmetic**: Tests fundamental operations (`XOR`, `SLT`, `SLL`, etc.) and verifies the results against expected values.
+3.  **Branching**: Validates control flow instructions (`BLT`, `BGE`) to ensure the Branch Predictor and Flush logic are functioning.
+4.  **Jumps**: Tests `JAL` and `JALR` linking (saving return addresses) and target jumping.
+5.  **M-Extension**: Heavily tests the Multi-Cycle Unit with `MUL`, `MULH`, `DIV`, and `REM` instructions, verifying Booth's Algorithm and Division logic.
+
+### How to run it
+
+1.  Assemble `all_instructions.asm` using **RARS**.
+2.  Export the Text/Hex memory file as `AA_IROM.mem`.
+3.  Run the simulation in Vivado.
+4.  Observe the UART output in the Tcl console or Waveform view; successful tests will print `Pass` or specific success codes (e.g., `S` vs `F`).
 
 ## Simulation and Synthesis
 
@@ -131,5 +184,4 @@ Generate the programming bitstream for the FPGA.
 
 ## Credits
 
-- **Core Design**: Developed based on the CG3207 coursework at the National University of Singapore.
-- **Peripheral Controllers**: UART module provided by Peter A Bennett; PmodOLEDrgb and ADXL362 controllers provided by Digilent/Rajesh Panicker.
+- **Core Design**: Developed based on the CG3207 coursework at the National University of Singapore. Based on framework by Rajesh Panicker (NUS)
